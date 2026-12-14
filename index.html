@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Minecraft 1.21 - NetherClient</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; font-family: 'Courier New', monospace; }
+    body { overflow: hidden; background: #1a1a1a; }
+    canvas { display: block; width: 100vw; height: 100vh; image-rendering: pixelated; }
+
+    .overlay-screen {
+      position: fixed; inset: 0; z-index: 10;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      color: #fff; text-align: center;
+    }
+
+    #title-screen {
+      background-color: #2b1d14;
+      background-image:
+        radial-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.85)),
+        repeating-linear-gradient(0deg, #3b281c 0px, #3b281c 16px, #322117 16px, #322117 32px),
+        repeating-linear-gradient(90deg, #422d1f 0px, #422d1f 16px, #2e1f15 16px, #2e1f15 32px);
+      background-blend-mode: multiply;
+    }
+    #pause-screen, #controls-screen, #inv-screen { background: rgba(0, 0, 0, 0.72); }
+
+    .logo-wrap { position: relative; margin-bottom: 44px; }
+    .mc-logo {
+      font-size: 3.1rem; font-weight: 900; letter-spacing: 3px; color: #d8d8d8;
+      text-shadow: 0 4px 0 #555, 0 7px 0 #222, 4px 8px 0 #000;
+    }
+    .mc-sublogo { font-size: 1.1rem; font-weight: bold; color: #a855f7; letter-spacing: 4px; text-shadow: 2px 2px #000; margin-top: 4px; }
+    .splash {
+      position: absolute; right: -28px; bottom: -14px; color: #ffff55; font-weight: bold; font-size: 1rem;
+      text-shadow: 2px 2px #3f3f00; transform: rotate(-18deg); animation: pulse 0.6s infinite alternate;
+    }
+    @keyframes pulse { from { transform: rotate(-18deg) scale(1); } to { transform: rotate(-18deg) scale(1.08); } }
+
+    h2 { font-size: 1.6rem; color: #fff; text-shadow: 2px 2px #000; margin-bottom: 16px; }
+
+    .mc-btn {
+      width: 310px; padding: 10px 14px; margin: 5px 0; font-size: 0.95rem; font-weight: bold;
+      color: #e0e0e0; text-shadow: 2px 2px #222; background: #6f6f6f; cursor: pointer;
+      border-top: 3px solid #ababab; border-left: 3px solid #ababab;
+      border-right: 3px solid #383838; border-bottom: 3px solid #383838;
+      outline: 2px solid #000;
+    }
+    .mc-btn:hover { color: #ffffa0; background: #7782b8; border-top-color: #bdc6ff; border-left-color: #bdc6ff; }
+    .mc-btn.small { width: 130px; padding: 6px 10px; margin: 0; font-size: 0.85rem; }
+    .mc-btn.listening { background: #b45309; color: #ffff55; }
+
+    .setting-row {
+      width: 310px; display: flex; justify-content: space-between; align-items: center;
+      background: #6f6f6f; padding: 8px 14px; margin: 5px 0;
+      border-top: 3px solid #ababab; border-left: 3px solid #ababab;
+      border-right: 3px solid #383838; border-bottom: 3px solid #383838;
+      outline: 2px solid #000; font-size: 0.9rem; font-weight: bold; text-shadow: 2px 2px #222;
+    }
+    .setting-row input { width: 115px; accent-color: #55ff55; cursor: pointer; }
+
+    .controls-list { width: 340px; display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+    .bind-row {
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(0,0,0,0.55); padding: 6px 12px; border: 1px solid #444; font-weight: bold;
+    }
+
+    .inv-gui {
+      background: #c6c6c6; color: #3f3f3f; padding: 14px; width: 416px;
+      border-top: 4px solid #fff; border-left: 4px solid #fff;
+      border-right: 4px solid #555; border-bottom: 4px solid #555;
+      outline: 3px solid #000; position: relative;
+    }
+    .inv-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .player-box {
+      width: 96px; height: 116px; background: #000; border: 2px solid #555;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    .steve-head { width: 24px; height: 24px; background: #c68b59; border-top: 6px solid #4a3018; margin-bottom: 2px; }
+    .steve-body { width: 24px; height: 34px; background: #00aaaa; }
+    .steve-legs { width: 24px; height: 30px; background: #3b3bb8; }
+
+    .craft-area { display: flex; flex-direction: column; align-items: flex-start; }
+    .gui-label { font-size: 13px; font-weight: bold; margin-bottom: 4px; color: #3f3f3f; }
+    .craft-row { display: flex; align-items: center; gap: 10px; }
+    .craft-grid { display: grid; grid-template-columns: repeat(2, 40px); gap: 2px; }
+    .craft-arrow { font-size: 22px; font-weight: bold; color: #555; }
+
+    .inv-grid { display: grid; grid-template-columns: repeat(9, 40px); gap: 2px; margin-bottom: 10px; }
+    .inv-hotbar-grid { display: grid; grid-template-columns: repeat(9, 40px); gap: 2px; }
+
+    .gui-slot {
+      width: 40px; height: 40px; position: relative; background: #8b8b8b;
+      border-top: 2px solid #373737; border-left: 2px solid #373737;
+      border-right: 2px solid #fff; border-bottom: 2px solid #fff;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .gui-slot:hover { background: #a8a8a8; }
+    .gui-slot canvas { width: 28px; height: 28px; image-rendering: pixelated; pointer-events: none; }
+    .gui-count { position: absolute; bottom: 1px; right: 2px; font-size: 11px; font-weight: bold; color: #fff; text-shadow: 1px 1px #000; pointer-events: none; }
+
+    .recipe-bar { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; padding-top: 8px; border-top: 2px solid #999; }
+    .rec-pill {
+      padding: 4px 7px; font-size: 11px; font-weight: bold; background: #8b8b8b; color: #fff;
+      text-shadow: 1px 1px #000; border: 2px solid #373737;
+    }
+    #cursor-item {
+      position: fixed; pointer-events: none; z-index: 99; width: 32px; height: 32px;
+      transform: translate(-50%, -50%);
+    }
+    #cursor-item canvas { width: 32px; height: 32px; image-rendering: pixelated; }
+
+    .hidden { display: none !important; }
+    #hud { position: fixed; inset: 0; pointer-events: none; color: #fff; }
+    #top-left { position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,0.35); padding: 4px 8px; font-size: 13px; text-shadow: 2px 2px #000; }
+    #crosshair { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 22px; color: rgba(255,255,255,0.85); mix-blend-mode: difference; }
+    #item-label { position: absolute; bottom: 94px; left: 50%; transform: translateX(-50%); color: #fff; text-shadow: 2px 2px #000; font-size: 15px; font-weight: bold; }
+    #status-bars { position: absolute; bottom: 72px; left: 50%; transform: translateX(-50%); width: 432px; display: flex; justify-content: space-between; font-size: 13px; text-shadow: 2px 2px #000; letter-spacing: 1px; }
+    #xp-bar { position: absolute; bottom: 63px; left: 50%; transform: translateX(-50%); width: 432px; height: 6px; background: #1b2e16; border: 1px solid #000; }
+    #xp-fill { width: 35%; height: 100%; background: #55ff55; }
+
+    #hotbar {
+      position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+      display: flex; background: #1e1e1e; border: 2px solid #000; pointer-events: auto;
+    }
+    .slot {
+      width: 48px; height: 48px; position: relative; background: #8b8b8b;
+      border-top: 3px solid #373737; border-left: 3px solid #373737;
+      border-right: 3px solid #fff; border-bottom: 3px solid #fff;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .slot.active { outline: 3px solid #e0e0e0; outline-offset: -1px; z-index: 2; background: #9c9c9c; border-color: #fff; }
+    .slot-count { position: absolute; bottom: 1px; right: 3px; font-size: 13px; font-weight: bold; color: #fff; text-shadow: 2px 2px #000; z-index: 2; }
+    .slot canvas { width: 32px; height: 32px; image-rendering: pixelated; }
+  </style>
+</head>
+<body>
+  <div id="title-screen" class="overlay-screen">
+    <div class="logo-wrap">
+      <div class="mc-logo">MINECRAFT</div>
+      <div class="mc-sublogo">NETHERCLIENT 1.21</div>
+      <div class="splash">Eaglercraft Edition!</div>
+    </div>
+    <button id="play-btn" class="mc-btn">Singleplayer</button>
+    <button id="mp-btn" class="mc-btn">Multiplayer</button>
+  </div>
+
+  <div id="mp-screen" class="overlay-screen hidden">
+    <h2>Play Multiplayer</h2>
+    <div class="setting-row" style="width:340px;">
+      <span>Username:</span>
+      <input type="text" id="mp-user" value="NetherPlayer" style="width:180px; background:#000; color:#fff; border:1px solid #777; padding:4px;" />
+    </div>
+    <div class="setting-row" style="width:340px;">
+      <span>Server WSS:</span>
+      <input type="text" id="mp-url" placeholder="wss://https://example.com" style="width:180px; background:#000; color:#fff; border:1px solid #777; padding:4px;" />
+    </div>
+        <div class="setting-row" style="width:340px;">
+      <span>Version:</span>
+      <button id="mp-proto-btn" class="mc-btn small" style="width:180px;">1.8.8 (Proto 47)</button>
+    </div>
+    <div id="mp-status" style="color:#ffff55; font-size:0.85rem; margin:8px 0; max-width:340px;">Enter a wss:// Eaglercraft server address</div>
+    <button id="mp-connect-btn" class="mc-btn">Join Server</button>
+    <button id="mp-back-btn" class="mc-btn">Cancel</button>
+  </div>
+
+  </div>
+
+  <div id="pause-screen" class="overlay-screen hidden">
+    <h2>Game Menu</h2>
+    <button id="resume-btn" class="mc-btn">Back to Game</button>
+    <div class="setting-row">
+      <span>FOV: <b id="fov-val">80</b></span>
+      <input type="range" id="fov-slider" min="60" max="110" value="80" />
+    </div>
+    <div class="setting-row">
+      <span>Render Distance: <b id="chunk-val">3</b></span>
+      <input type="range" id="chunk-slider" min="2" max="4" value="3" />
+    </div>
+    <button id="controls-btn" class="mc-btn">Controls...</button>
+    <button id="quit-btn" class="mc-btn">Save and Quit to Title</button>
+  </div>
+
+  <div id="controls-screen" class="overlay-screen hidden">
+    <h2>Controls</h2>
+    <div id="controls-list" class="controls-list"></div>
+    <div style="display:flex; gap:10px;">
+      <button id="reset-keys-btn" class="mc-btn small">Reset Keys</button>
+      <button id="controls-done-btn" class="mc-btn small">Done</button>
+    </div>
+  </div>
+
+  <div id="inv-screen" class="overlay-screen hidden">
+    <div class="inv-gui">
+      <div class="inv-top">
+        <div class="player-box">
+          <div class="steve-head"></div>
+          <div class="steve-body"></div>
+          <div class="steve-legs"></div>
+        </div>
+        <div class="craft-area">
+          <div class="gui-label">Crafting</div>
+          <div class="craft-row">
+            <div id="craft-grid" class="craft-grid"></div>
+            <div class="craft-arrow">➔</div>
+            <div id="craft-out" class="gui-slot"></div>
+          </div>
+        </div>
+      </div>
+      <div id="main-inv-grid" class="inv-grid"></div>
+      <div id="inv-hotbar-grid" class="inv-hotbar-grid"></div>
+      <div id="recipe-bar" class="recipe-bar"></div>
+    </div>
+  </div>
+
+  <div id="cursor-item" class="hidden"></div>
+
+  <div id="hud" class="hidden">
+    <div id="top-left">
+      <div id="fps">60 fps</div>
+      <div id="coords">XYZ: 0 / 0 / 0</div>
+    </div>
+    <div id="crosshair">+</div>
+    <div id="item-label"></div>
+    <div id="status-bars">
+      <div id="hearts">❤️❤️❤️❤️❤️❤️❤️❤️❤️❤️</div>
+      <div id="hunger">🍗🍗🍗🍗🍗🍗🍗🍗🍗🍗</div>
+    </div>
+    <div id="xp-bar"><div id="xp-fill"></div></div>
+    <div id="hotbar">
+      <div class="slot active" data-slot="0"></div>
+      <div class="slot" data-slot="1"></div>
+      <div class="slot" data-slot="2"></div>
+      <div class="slot" data-slot="3"></div>
+      <div class="slot" data-slot="4"></div>
+      <div class="slot" data-slot="5"></div>
+      <div class="slot" data-slot="6"></div>
+      <div class="slot" data-slot="7"></div>
+      <div class="slot" data-slot="8"></div>
+    </div>
+  </div>
+
+  <canvas id="game"></canvas>
+  <script src="./game.js"></script>
+  <script src="./engine.js"></script>
+</body>
+</html>
